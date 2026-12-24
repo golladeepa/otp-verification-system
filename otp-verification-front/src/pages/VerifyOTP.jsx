@@ -13,7 +13,7 @@ const VerifyOTP = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      const response = await axios.post('http://localhost:5000/verify-otp', {
+      const response = await axios.post(`${import.meta.env.VITE_API_URL}/verify-otp`, {
         email,
         otp
       });
@@ -34,7 +34,7 @@ const VerifyOTP = () => {
       <div className="verify-otp-container">
         <h1 className="verify-otp-title">Verify OTP</h1>
         <p className="verify-otp-info">Enter the OTP sent to {email}</p>
-        
+
         <form className="verify-otp-form" onSubmit={handleSubmit}>
           <div className="otp-input-group">
             <label>OTP Code</label>
@@ -45,10 +45,10 @@ const VerifyOTP = () => {
               onChange={(e) => setOtp(e.target.value)}
               required
               placeholder="Enter otp code"
-              maxLength="6"
+              maxLength="8"
             />
           </div>
-          
+
           <button type="submit" className="verify-otp-button">
             Verify OTP
           </button>
@@ -71,4 +71,4 @@ const VerifyOTP = () => {
   );
 };
 
-export default VerifyOTP;     
+export default VerifyOTP;
