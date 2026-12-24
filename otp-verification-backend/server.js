@@ -3,7 +3,6 @@ const express = require('express');
 const sqlite3 = require('sqlite3').verbose();
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const nodemailer = require('nodemailer');
 const cors = require('cors');
 
 const app = express();
@@ -36,15 +35,6 @@ db.serialize(() => {
     otp_expiry TEXT,
     otp_digits INTEGER DEFAULT 6
   )`);
-});
-
-// Gmail + Nodemailer Setup (credentials loaded from .env)
-const transporter = nodemailer.createTransport({
-  service: 'gmail',
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS
-  }
 });
 
 // Utility: Generate OTP
@@ -103,20 +93,25 @@ app.post('/login', (req, res) => {
     db.run('UPDATE users SET otp = ?, otp_expiry = ? WHERE id = ?', [otp, otpExpiry, user.id], (err) => {
       if (err) return res.status(500).json({ message: 'Failed to update OTP' });
 
-      const mailOptions = {
-        from: process.env.EMAIL_USER,
-        to: email,
-        subject: 'Your OTP Code',
-        html: `<p>Your OTP code is: <strong>${otp}</strong></p>`
-      };
-
-      transporter.sendMail(mailOptions, (error) => {
-        if (error) {
+      // Send the OTP through Brevo's HTTPS API
+      fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sender: { email: process.env.EMAIL_USER },
+          to: [{ email }],
+          subject: 'Your OTP Code',
+          htmlContent: `<p>Your OTP code is: <strong>${otp}</strong></p>`
+        })
+      })
+        .then(async (r) => {
+          if (!r.ok) throw new Error(`Brevo error ${r.status}: ${await r.text()}`);
+          res.json({ message: 'OTP sent to your email' });
+        })
+        .catch((error) => {
           console.error(error);
-          return res.status(500).json({ message: 'Failed to send OTP email' });
-        }
-        return res.json({ message: 'OTP sent to your email' });
-      });
+          res.status(500).json({ message: 'Failed to send OTP email' });
+        });
     });
   });
 });
@@ -148,14 +143,6 @@ app.post('/verify-otp', (req, res) => {
 
       return res.json({ message: 'OTP verified successfully', token });
     });
-  });
-});
-
-// Delete User
-app.delete('/delete-user/:id', (req, res) => {
-  db.run('DELETE FROM users WHERE id = ?', [req.params.id], (err) => {
-    if (err) return res.status(500).json({ message: 'Delete failed' });
-    return res.json({ message: 'User deleted' });
   });
 });
 
